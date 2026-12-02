@@ -10,9 +10,9 @@ export class Crane {
     this.root = new THREE.Group();
     this.root.name = 'crane_system';
 
-    this.railY = 4.8;
+    this.railY = 4.65;
     this.currentX = 0; // Center (Tens platform)
-    this.cableRestLength = 1.6;
+    this.cableRestLength = 0.55;
     this.currentHookY = this.railY - this.cableRestLength;
     this.cableSwayAngle = 0;
     this.attachedObject = null;
@@ -25,9 +25,10 @@ export class Crane {
   }
 
   buildRail() {
-    // Overhead steel rail spanning across all 3 platforms (x from -6 to +6)
-    const railLength = 12.0;
-    const railGeo = new THREE.BoxGeometry(railLength, 0.22, 0.4);
+    // Overhead steel rail spanning cleanly past all 3 platforms (x from -6.8 to +6.8)
+    const railLength = 13.6;
+    const railTopY = this.railY + 0.35;
+    const railGeo = new THREE.BoxGeometry(railLength, 0.22, 0.42);
     const railMat = new THREE.MeshStandardMaterial({
       color: 0x94a3b8, // Slate grey
       roughness: 0.4,
@@ -35,27 +36,56 @@ export class Crane {
     });
 
     const railMesh = new THREE.Mesh(railGeo, railMat);
-    railMesh.position.set(0, this.railY + 0.35, 0);
+    railMesh.position.set(0, railTopY, 0);
     railMesh.castShadow = true;
     this.root.add(railMesh);
 
-    // Support pillars on far left and right
-    const pillarGeo = new THREE.CylinderGeometry(0.12, 0.12, this.railY + 0.35, 12);
+    // Top flange cap on the rail for trolley wheels to ride on
+    const flangeGeo = new THREE.BoxGeometry(railLength, 0.08, 0.56);
+    const flangeMat = new THREE.MeshStandardMaterial({
+      color: 0x64748b,
+      roughness: 0.45,
+      metalness: 0.55
+    });
+    const topFlange = new THREE.Mesh(flangeGeo, flangeMat);
+    topFlange.position.set(0, railTopY + 0.14, 0);
+    topFlange.castShadow = true;
+    this.root.add(topFlange);
+
+    // Toy bumper end-stops on left & right of rail
+    const stopGeo = new THREE.BoxGeometry(0.18, 0.36, 0.62);
+    const stopMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35 });
+    [-railLength / 2 + 0.1, railLength / 2 - 0.1].forEach((stopX) => {
+      const stop = new THREE.Mesh(stopGeo, stopMat);
+      stop.position.set(stopX, railTopY + 0.08, 0);
+      stop.castShadow = true;
+      this.root.add(stop);
+    });
+
+    // Support pillars positioned outside the outer platforms (platforms end at ±5.9)
+    const pillarX = 6.45;
+    const pillarGeo = new THREE.CylinderGeometry(0.14, 0.16, railTopY, 14);
     const pillarMat = new THREE.MeshStandardMaterial({
       color: 0x64748b,
       roughness: 0.5,
       metalness: 0.5
     });
+    const footGeo = new THREE.CylinderGeometry(0.32, 0.38, 0.18, 16);
+    const footMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6, metalness: 0.4 });
 
-    const leftPillar = new THREE.Mesh(pillarGeo, pillarMat);
-    leftPillar.position.set(-railLength / 2 + 0.2, (this.railY + 0.35) / 2, 0);
-    leftPillar.castShadow = true;
-    this.root.add(leftPillar);
+    [-pillarX, pillarX].forEach((px) => {
+      const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+      pillar.position.set(px, railTopY / 2, 0);
+      pillar.castShadow = true;
+      pillar.receiveShadow = true;
+      this.root.add(pillar);
 
-    const rightPillar = new THREE.Mesh(pillarGeo, pillarMat);
-    rightPillar.position.set(railLength / 2 - 0.2, (this.railY + 0.35) / 2, 0);
-    rightPillar.castShadow = true;
-    this.root.add(rightPillar);
+      const foot = new THREE.Mesh(footGeo, footMat);
+      foot.position.set(px, 0.09, 0);
+      foot.castShadow = true;
+      foot.receiveShadow = true;
+      this.root.add(foot);
+    });
   }
 
   buildTrolleyAndCab() {
@@ -64,7 +94,7 @@ export class Crane {
     this.root.add(this.trolleyGroup);
 
     // Trolley base carriage
-    const carriageGeo = new THREE.BoxGeometry(1.2, 0.25, 0.7);
+    const carriageGeo = new THREE.BoxGeometry(1.2, 0.24, 0.72);
     const carriageMat = new THREE.MeshStandardMaterial({
       color: 0xf59e0b, // Amber/yellow
       roughness: 0.3,
@@ -74,21 +104,21 @@ export class Crane {
     carriage.castShadow = true;
     this.trolleyGroup.add(carriage);
 
-    // Wheels on rail
-    const wheelGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.1, 12);
+    // Side wheel brackets hugging the rail flange cleanly
+    const wheelGeo = new THREE.CylinderGeometry(0.13, 0.13, 0.1, 14);
     const wheelMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
-    [-0.45, 0.45].forEach((wx) => {
-      [-0.32, 0.32].forEach((wz) => {
+    [-0.44, 0.44].forEach((wx) => {
+      [-0.24, 0.24].forEach((wz) => {
         const wheel = new THREE.Mesh(wheelGeo, wheelMat);
-        wheel.rotation.z = Math.PI / 2;
-        wheel.position.set(wx, 0.15, wz);
+        wheel.rotation.x = Math.PI / 2;
+        wheel.position.set(wx, 0.18, wz);
         this.trolleyGroup.add(wheel);
       });
     });
 
-    // Friendly Crane Cab (Head with cute face)
+    // Friendly Crane Cab (Head with cute face) positioned cleanly in front of the cable
     this.cabHead = new THREE.Group();
-    this.cabHead.position.set(0, -0.4, 0.35); // Hangs slightly down and forward
+    this.cabHead.position.set(0, -0.35, 0.44);
     this.trolleyGroup.add(this.cabHead);
 
     // Cab main body: bright sunny yellow rounded box
@@ -161,11 +191,11 @@ export class Crane {
 
   buildCableAndHook() {
     this.winchGroup = new THREE.Group();
-    this.winchGroup.position.set(0, 0, -0.05); // Under center of carriage
+    this.winchGroup.position.set(0, 0, -0.02); // Centered under carriage behind cab
     this.trolleyGroup.add(this.winchGroup);
 
     // Spool cylinder
-    const spoolGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.35, 12);
+    const spoolGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.32, 12);
     const spoolMat = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6, roughness: 0.3 });
     const spool = new THREE.Mesh(spoolGeo, spoolMat);
     spool.rotation.z = Math.PI / 2;
@@ -291,8 +321,10 @@ export class Crane {
    */
   attach(object3D) {
     this.attachedObject = object3D;
-    // Parent object to attachment point while maintaining correct visual position
+    // Parent object to attachment point while aligning cleanly under the hook
     this.attachmentPoint.attach(object3D);
+    object3D.position.x = 0;
+    object3D.position.z = 0;
   }
 
   /**

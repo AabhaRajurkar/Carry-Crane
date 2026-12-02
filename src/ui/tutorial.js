@@ -11,16 +11,25 @@ export class TutorialModal {
     this.onFinish = onFinish;
     this.currentStep = 0;
     this.isOpen = false;
+    this._onKeyDown = this._onKeyDown.bind(this);
+  }
+
+  _onKeyDown(e) {
+    if (e.key === 'Escape' && this.isOpen) {
+      this.hide();
+    }
   }
 
   show() {
     this.currentStep = 0;
     this.isOpen = true;
+    window.addEventListener('keydown', this._onKeyDown);
     this.render();
   }
 
   hide() {
     this.isOpen = false;
+    window.removeEventListener('keydown', this._onKeyDown);
     this.container.innerHTML = '';
     if (this.onFinish) this.onFinish();
   }
@@ -69,7 +78,7 @@ export class TutorialModal {
     const isLast = this.currentStep === steps.length - 1;
 
     this.container.innerHTML = `
-      <div class="tutorial-backdrop" role="dialog" aria-modal="true" aria-labelledby="tut-title">
+      <div id="tut-backdrop" class="tutorial-backdrop" role="dialog" aria-modal="true" aria-labelledby="tut-title">
         <div class="tutorial-card">
           <button id="tut-close-btn" class="tutorial-close-btn" aria-label="Close tutorial">✕</button>
           
@@ -83,13 +92,16 @@ export class TutorialModal {
           </div>
           
           <div class="tutorial-actions">
-            ${this.currentStep > 0 ? `<button id="tut-prev-btn" class="btn btn-secondary">Back</button>` : '<span></span>'}
-            <button id="tut-next-btn" class="btn btn-primary">${isLast ? t('close') : 'Next ➔'}</button>
+            ${this.currentStep > 0 ? `<button id="tut-prev-btn" class="btn btn-secondary">${t('back')}</button>` : '<span></span>'}
+            <button id="tut-next-btn" class="btn btn-primary">${isLast ? t('close') : t('next')}</button>
           </div>
         </div>
       </div>
     `;
 
+    document.getElementById('tut-backdrop')?.addEventListener('click', (e) => {
+      if (e.target.id === 'tut-backdrop') this.hide();
+    });
     document.getElementById('tut-close-btn')?.addEventListener('click', () => this.hide());
     document.getElementById('tut-next-btn')?.addEventListener('click', () => this.next());
     document.getElementById('tut-prev-btn')?.addEventListener('click', () => this.prev());

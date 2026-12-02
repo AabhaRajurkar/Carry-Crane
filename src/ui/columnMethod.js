@@ -1,3 +1,5 @@
+import { t } from '../strings.js';
+
 /**
  * ColumnMethod: Synchronized Written Column Arithmetic Display
  *
@@ -12,6 +14,7 @@ export class ColumnMethodView {
     this.currentValues = { hundreds: 0, tens: 0, units: 0 };
     this.carries = { tens: 0, hundreds: 0 };
     this.borrows = { tens: null, units: null, hundreds: null };
+    this.slashed = { hundreds: false, tens: false, units: false };
 
     this.render();
   }
@@ -20,6 +23,7 @@ export class ColumnMethodView {
     this.problem = problem;
     this.carries = { tens: 0, hundreds: 0 };
     this.borrows = { tens: null, units: null, hundreds: null };
+    this.slashed = { hundreds: false, tens: false, units: false };
     this.render();
   }
 
@@ -48,9 +52,13 @@ export class ColumnMethodView {
   }
 
   /**
-   * Shows borrow cross-out on tens/hundreds and "+10" above units in sync with crane borrowing.
+   * Shows borrow cross-out on tens/hundreds and updated value above target column in sync with crane borrowing.
    */
   showBorrowMark(fromCol, toCol, fromRemaining, toResult) {
+    this.slashed[fromCol] = true;
+    this.borrows[fromCol] = fromRemaining;
+    this.borrows[toCol] = toResult;
+
     const fromEl = document.getElementById(`cm-orig-${fromCol}`);
     const fromRepEl = document.getElementById(`cm-borrow-${fromCol}`);
     const toCarryEl = document.getElementById(`cm-borrow-${toCol}`);
@@ -69,14 +77,15 @@ export class ColumnMethodView {
   clearAnnotations() {
     this.carries = { tens: 0, hundreds: 0 };
     this.borrows = { tens: null, units: null, hundreds: null };
+    this.slashed = { hundreds: false, tens: false, units: false };
     this.render();
   }
 
   render() {
     if (!this.problem) {
       this.container.innerHTML = `
-        <div class="cm-empty">
-          <span>Select a problem or mode to begin</span>
+        <div class="cm-card cm-empty">
+          <span>${t('selectProblem')}</span>
         </div>
       `;
       return;
@@ -93,9 +102,14 @@ export class ColumnMethodView {
     const t2 = digits2.tens > 0 || digits2.hundreds > 0 ? digits2.tens : '';
     const u2 = digits2.units;
 
+    const hasBorrowH = this.borrows.hundreds !== null;
+    const hasBorrowT = this.borrows.tens !== null;
+    const hasBorrowU = this.borrows.units !== null;
+
     this.container.innerHTML = `
       <div class="cm-card" aria-label="Written column arithmetic problem">
         <div class="cm-header">
+          <span class="cm-op-placeholder" aria-hidden="true"></span>
           <span class="cm-col-label col-h">H</span>
           <span class="cm-col-label col-t">T</span>
           <span class="cm-col-label col-u">U</span>
@@ -103,25 +117,26 @@ export class ColumnMethodView {
 
         <!-- Carry / Borrow annotation row -->
         <div class="cm-row cm-annotation-row">
+          <span class="cm-op-placeholder" aria-hidden="true"></span>
           <span class="cm-cell col-h">
-            <span id="cm-borrow-hundreds" class="cm-borrow-badge">${this.borrows.hundreds ?? ''}</span>
+            <span id="cm-borrow-hundreds" class="cm-borrow-badge ${hasBorrowH ? 'pop-in' : ''}">${hasBorrowH ? this.borrows.hundreds : ''}</span>
             <span id="cm-carry-hundreds" class="cm-carry-badge ${this.carries.hundreds ? 'pop-in' : ''}">${this.carries.hundreds ? '1' : ''}</span>
           </span>
           <span class="cm-cell col-t">
-            <span id="cm-borrow-tens" class="cm-borrow-badge">${this.borrows.tens ?? ''}</span>
+            <span id="cm-borrow-tens" class="cm-borrow-badge ${hasBorrowT ? 'pop-in' : ''}">${hasBorrowT ? this.borrows.tens : ''}</span>
             <span id="cm-carry-tens" class="cm-carry-badge ${this.carries.tens ? 'pop-in' : ''}">${this.carries.tens ? '1' : ''}</span>
           </span>
           <span class="cm-cell col-u">
-            <span id="cm-borrow-units" class="cm-borrow-badge">${this.borrows.units ?? ''}</span>
+            <span id="cm-borrow-units" class="cm-borrow-badge ${hasBorrowU ? 'pop-in' : ''}">${hasBorrowU ? this.borrows.units : ''}</span>
           </span>
         </div>
 
         <!-- Top number -->
         <div class="cm-row cm-number-row">
           <span class="cm-op-placeholder"></span>
-          <span id="cm-orig-hundreds" class="cm-cell col-h">${h1}</span>
-          <span id="cm-orig-tens" class="cm-cell col-t">${t1}</span>
-          <span id="cm-orig-units" class="cm-cell col-u">${u1}</span>
+          <span id="cm-orig-hundreds" class="cm-cell col-h ${this.slashed.hundreds ? 'slashed' : ''}">${h1}</span>
+          <span id="cm-orig-tens" class="cm-cell col-t ${this.slashed.tens ? 'slashed' : ''}">${t1}</span>
+          <span id="cm-orig-units" class="cm-cell col-u ${this.slashed.units ? 'slashed' : ''}">${u1}</span>
         </div>
 
         <!-- Bottom number with operator -->

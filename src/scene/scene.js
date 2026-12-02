@@ -72,27 +72,33 @@ export class ThreeScene {
   initCamera() {
     const aspect = this.width / this.height;
     this.camera = new THREE.PerspectiveCamera(42, aspect, 0.1, 100);
-    this.camera.position.set(0, 4.0, 11.2);
-    this.camera.lookAt(0, 1.8, 0);
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.05;
     this.controls.target.set(0, 1.8, 0);
 
-    // Strict angle clamping so kids never get disoriented
-    this.controls.minPolarAngle = Math.PI / 4.5; // ~40 deg
-    this.controls.maxPolarAngle = Math.PI / 2.3; // ~78 deg
-    this.controls.minAzimuthAngle = -Math.PI / 9; // ~-20 deg
-    this.controls.maxAzimuthAngle = Math.PI / 9;  // ~+20 deg
-    this.controls.minDistance = 8.5;
-    this.controls.maxDistance = 14.5;
+    // Lock camera controls so the 3D stage stays completely fixed and unmoveable
+    this.controls.enabled = false;
+    this.controls.enableRotate = false;
+    this.controls.enableZoom = false;
     this.controls.enablePan = false;
 
-    this.controls.addEventListener('start', () => {
-      this.isIdleOrbiting = false;
-      this.lastInteractionTime = Date.now();
-    });
+    this.updateCameraFraming();
+  }
+
+  updateCameraFraming() {
+    if (this.camera.aspect < 1.0) {
+      // Mobile portrait view: pull camera back so rail, pillars, billboards, and all 3 platforms fit cleanly
+      this.controls.target.set(0, 2.0, 0);
+      this.camera.position.set(0, 4.9, 17.0);
+    } else {
+      // Desktop / tablet landscape view: keep crane above billboards and below top HUD/mascot
+      this.controls.target.set(0, 2.35, 0);
+      this.camera.position.set(0, 4.0, 12.8);
+    }
+    this.camera.lookAt(this.controls.target);
+    this.controls.update();
   }
 
   initLighting() {
@@ -189,9 +195,9 @@ export class ThreeScene {
       itemsContainer.position.set(0, 0.38, 0);
       platGroup.add(itemsContainer);
 
-      // 3D Floating Digit Counter & Label Billboard
+      // 3D Floating Digit Counter & Label Billboard (positioned cleanly below crane hook)
       const { billboard, counterCanvas, counterContext, counterTexture } = this.createPlatformBillboard(cfg.name, cfg.color);
-      billboard.position.set(0, 2.8, -1.5);
+      billboard.position.set(0, 2.15, -1.75);
       platGroup.add(billboard);
 
       this.scene.add(platGroup);
@@ -313,14 +319,7 @@ export class ThreeScene {
     this.renderer.setSize(this.width, this.height);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 
-    // Dynamic camera framing based on aspect ratio
-    if (this.camera.aspect < 1.0) {
-      // Mobile portrait view: pull camera back slightly so all 3 platforms fit nicely
-      this.camera.position.set(0, 5.2, 14.8);
-    } else {
-      // Desktop / tablet landscape view
-      this.camera.position.set(0, 4.0, 11.2);
-    }
+    this.updateCameraFraming();
   }
 
   /**
@@ -394,12 +393,6 @@ export class ThreeScene {
 
     const delta = this.clock.getDelta();
     const elapsedTime = this.clock.getElapsedTime();
-
-    // Gentle idle orbit when child hasn't touched the scene for 4s
-    if (this.isIdleOrbiting && Date.now() - this.lastInteractionTime > 4000) {
-      const sway = Math.sin(elapsedTime * 0.4) * 0.001;
-      this.camera.position.x += sway;
-    }
 
     this.controls.update();
     this.crane.update(elapsedTime);

@@ -1,3 +1,5 @@
+import { t } from '../strings.js';
+
 /**
  * Mascot View: Friendly speech bubble for "Craney"
  * Speaks in short, encouraging kid-friendly sentences (max 8-10 words).
@@ -46,7 +48,7 @@ export class MascotView {
           <div class="avatar-face">🏗️</div>
         </div>
         <div id="mascot-bubble" class="mascot-bubble bounce-in">
-          <span id="mascot-text" class="mascot-text">${this.currentText || 'Hi! Let\'s build numbers and carry bundles!'}</span>
+          <span id="mascot-text" class="mascot-text">${this.currentText || t('welcomeMsg')}</span>
         </div>
       </div>
     `;

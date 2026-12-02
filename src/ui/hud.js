@@ -55,6 +55,20 @@ export class HUD {
     if (scoreEl) scoreEl.textContent = `⭐ ${this.score}`;
   }
 
+  setModeAndLevel(mode, level) {
+    this.currentMode = mode;
+    this.currentLevel = level;
+    const modeSelect = document.getElementById('mode-select');
+    if (modeSelect) modeSelect.value = mode;
+    const levelSelect = document.getElementById('level-select');
+    if (levelSelect) levelSelect.value = String(level);
+    const levelGrp = document.getElementById('level-select-group');
+    if (levelGrp) {
+      if (mode === 'practice') levelGrp.classList.remove('hidden');
+      else levelGrp.classList.add('hidden');
+    }
+  }
+
   lockInput(locked) {
     this.isInputLocked = locked;
     const buttons = this.container.querySelectorAll('.interactive-btn');
@@ -74,6 +88,8 @@ export class HUD {
   }
 
   showFeedbackToast(message, type = 'success') {
+    document.querySelectorAll('.feedback-toast').forEach((el) => el.remove());
+
     const toast = document.createElement('div');
     toast.className = `feedback-toast toast-${type} pop-in`;
     toast.textContent = message;
@@ -103,7 +119,7 @@ export class HUD {
         <nav class="hud-controls" aria-label="Game configuration">
           <!-- Home / Start Screen Button -->
           <button id="home-btn" class="hud-icon-btn hud-home-btn" aria-label="Go to Start Screen" title="Start Page">
-            🏠 ${t('home')}
+            🏠 <span class="hud-btn-label">${t('home')}</span>
           </button>
 
           <!-- Mode Selector -->
@@ -140,7 +156,7 @@ export class HUD {
 
           <!-- Language Toggle (EN / HI) -->
           <button id="lang-toggle-btn" class="hud-icon-btn hud-lang-btn" aria-label="Switch Language" title="Language Toggle">
-            🌐 ${lang === 'en' ? 'हिन्दी' : 'English'}
+            🌐 <span class="hud-btn-label">${lang === 'en' ? 'हिन्दी' : 'English'}</span>
           </button>
 
           <!-- Tutorial Help Button -->
@@ -221,12 +237,10 @@ export class HUD {
           </div>
         </footer>
       </main>
-
-      <!-- Tutorial Overlay Container -->
-      <div id="tutorial-container"></div>
     `;
 
     this.bindEvents();
+    this.lockInput(this.isInputLocked);
   }
 
   bindEvents() {

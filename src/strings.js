@@ -43,6 +43,10 @@ export const STRINGS = {
     soundOff: 'Sound: OFF',
     tutorialBtn: 'How to Play',
     close: 'Got it!',
+    back: 'Back',
+    next: 'Next ➔',
+    levelLabel: 'Level:',
+    selectProblem: 'Select a problem or mode to begin',
 
     // Mascot & Crane Captions (Short, max 8-10 words)
     carryUnitsToTens: '10 units = 1 ten bundle carried!',
@@ -115,6 +119,10 @@ export const STRINGS = {
     soundOff: 'ध्वनि: बंद',
     tutorialBtn: 'कैसे खेलें',
     close: 'समझ गया!',
+    back: 'पीछे',
+    next: 'आगे ➔',
+    levelLabel: 'स्तर:',
+    selectProblem: 'शुरू करने के लिए एक सवाल या तरीका चुनें',
 
     // Mascot & Crane Captions
     carryUnitsToTens: '10 इकाइयाँ = 1 दहाई बंडल पहुँचाया गया!',

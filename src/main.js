@@ -60,7 +60,10 @@ class CarryCraneApp {
       onLevelChange: (lvl) => this.setLevel(lvl),
       onOpenTutorial: () => this.tutorialModal?.show(),
       onLanguageChange: () => this.handleLanguageChanged(),
-      onOpenHome: () => this.startPage?.show()
+      onOpenHome: () => {
+        this.startPage?.setSelection(this.currentMode, this.currentLevel);
+        this.startPage?.show();
+      }
     });
 
     // Sub-components mounted inside HUD containers
@@ -90,19 +93,39 @@ class CarryCraneApp {
           break;
 
         case EventType.UNIT_REMOVED:
-          soundManager.playDrop();
-          this.scene.syncObjects(event.state);
-          this.columnMethod.updateLiveDigits(event.state);
+          if (this.animationQueue.isBusy) {
+            await this.animationQueue.enqueue(async () => {
+              soundManager.playDrop();
+              this.scene.syncObjects(event.state);
+              this.columnMethod.updateLiveDigits(event.state);
+            }, 'Remove Unit After Borrow');
+          } else {
+            soundManager.playDrop();
+            this.scene.syncObjects(event.state);
+            this.columnMethod.updateLiveDigits(event.state);
+          }
           break;
 
         case EventType.TEN_ADDED:
-        case EventType.TEN_REMOVED:
         case EventType.HUNDRED_ADDED:
         case EventType.HUNDRED_REMOVED:
         case EventType.STATE_SET:
         case EventType.RESET:
           this.scene.syncObjects(event.state);
           this.columnMethod.updateLiveDigits(event.state);
+          break;
+
+        case EventType.TEN_REMOVED:
+          if (this.animationQueue.isBusy) {
+            await this.animationQueue.enqueue(async () => {
+              soundManager.playDrop();
+              this.scene.syncObjects(event.state);
+              this.columnMethod.updateLiveDigits(event.state);
+            }, 'Remove Ten After Borrow');
+          } else {
+            this.scene.syncObjects(event.state);
+            this.columnMethod.updateLiveDigits(event.state);
+          }
           break;
 
         case EventType.CARRY_UNITS_TO_TENS:
@@ -155,17 +178,18 @@ class CarryCraneApp {
     this.startPage = new StartPageView({
       container: startContainer,
       onStartGame: (mode, level) => {
-        this.setMode(mode);
-        this.setLevel(level);
-        // Sync HUD dropdowns
-        const modeSelect = document.getElementById('mode-select');
-        if (modeSelect) modeSelect.value = mode;
-        const levelSelect = document.getElementById('level-select');
-        if (levelSelect) levelSelect.value = String(level);
-        const levelGrp = document.getElementById('level-select-group');
-        if (levelGrp) {
-          if (mode === 'practice') levelGrp.classList.remove('hidden');
-          else levelGrp.classList.add('hidden');
+        this.currentMode = mode;
+        this.currentLevel = level;
+        this.learnIndex = 0;
+        this.hud.setModeAndLevel(mode, level);
+        this.loadProblem();
+
+        const hasSeen = localStorage.getItem('carry_crane_tut_seen');
+        if (!hasSeen) {
+          setTimeout(() => {
+            this.tutorialModal?.show();
+            localStorage.setItem('carry_crane_tut_seen', 'true');
+          }, 350);
         }
       },
       onOpenTutorial: () => this.tutorialModal?.show(),
@@ -174,34 +198,30 @@ class CarryCraneApp {
   }
 
   initTutorial() {
-    const hasSeen = localStorage.getItem('carry_crane_tut_seen');
-    if (!hasSeen) {
-      setTimeout(() => {
-        this.tutorialModal.show();
-        localStorage.setItem('carry_crane_tut_seen', 'true');
-      }, 500);
-    }
+    // First-time tutorial now launches smoothly when entering gameplay;
+    // users can still open it anytime via the ❓ button on Start Page or HUD.
   }
 
   handleLanguageChanged() {
-    // Re-mount columnMethod, mascot, and tutorial to the freshly rendered containers
+    // Re-mount columnMethod and mascot to the freshly rendered HUD containers while preserving state
     const cmContainer = document.getElementById('column-method-container');
-    if (cmContainer) {
-      this.columnMethod = new ColumnMethodView(cmContainer);
+    if (cmContainer && this.columnMethod) {
+      this.columnMethod.container = cmContainer;
+      this.columnMethod.render();
     }
     const mascotContainer = document.getElementById('mascot-container');
-    if (mascotContainer) {
-      this.mascot = new MascotView(mascotContainer);
+    if (mascotContainer && this.mascot) {
+      this.mascot.container = mascotContainer;
+      this.mascot.render();
     }
-    const tutContainer = document.getElementById('tutorial-container');
-    if (tutContainer) {
-      this.tutorialModal = new TutorialModal(tutContainer);
+
+    if (this.tutorialModal?.isOpen) {
+      this.tutorialModal.render();
     }
 
     this.startPage?.render();
     this.scene.updatePlatformCounters(this.logic.getState());
-    if (this.currentProblem) {
-      this.columnMethod.setProblem(this.currentProblem);
+    if (this.currentProblem && this.columnMethod) {
       this.columnMethod.updateLiveDigits(this.logic.getState());
     }
     this.mascot.say(t('welcomeMsg'), 'happy');
@@ -441,19 +461,20 @@ class CarryCraneApp {
     // 6. Lift hook up
     await crane.raiseHook(500);
 
-    // 7. Carry bundle over to TENS (x = 0)
+    // 7. Carry bundle over to TENS target slot X
     // Synchronize Column Method carry mark halfway through!
-    const carryPromise = crane.slideTo(this.scene.platformPositions.tens, 900);
+    const targetSlotPos = getTenSlotPosition(this.scene.tenMeshes.length);
+    const targetWorldX = this.scene.platformPositions.tens + targetSlotPos.x;
+    const carryPromise = crane.slideTo(targetWorldX, 900);
     setTimeout(() => {
       this.columnMethod.showCarryMark('tens');
     }, 450);
     await carryPromise;
 
-    // 8. Lower hook to place bundle on TENS platform
-    const targetSlotPos = getTenSlotPosition(this.scene.tenMeshes.length);
-    await crane.lowerHook(0.38 + 0.88, 500);
+    // 8. Lower hook to place bundle on TENS platform at exact slot height
+    await crane.lowerHook(0.38 + targetSlotPos.y + 0.88, 500);
 
-    // 9. Detach bundle into TENS container at correct slot
+    // 9. Detach bundle into TENS container at exact slot
     crane.detach(tenContainer);
     tempBundle.position.copy(targetSlotPos);
     this.scene.tenMeshes.push(tempBundle);
@@ -463,8 +484,10 @@ class CarryCraneApp {
     // 10. Crane retracts hook
     await crane.raiseHook(450);
 
-    // Update scene counters & sync
-    this.scene.updatePlatformCounters(this.logic.getState());
+    // Update scene counters & sync column method live digits
+    const state = this.logic.getState();
+    this.scene.updatePlatformCounters(state);
+    this.columnMethod.updateLiveDigits(state);
   }
 
   /**
@@ -512,22 +535,25 @@ class CarryCraneApp {
     await crane.raiseHook(500);
 
     // 5. Carry to HUNDREDS (x = -4.2)
+    const targetSlabY = this.scene.hundredMeshes.length * 0.25 + 0.05;
     const carryPromise = crane.slideTo(this.scene.platformPositions.hundreds, 900);
     setTimeout(() => {
       this.columnMethod.showCarryMark('hundreds');
     }, 450);
     await carryPromise;
 
-    // 6. Lower and place
-    await crane.lowerHook(0.38 + 0.35, 500);
+    // 6. Lower onto top of hundreds stack and place
+    await crane.lowerHook(0.38 + targetSlabY + 0.35, 500);
     crane.detach(hundredContainer);
-    tempSlab.position.set(0, this.scene.hundredMeshes.length * 0.25 + 0.05, 0);
+    tempSlab.position.set(0, targetSlabY, 0);
     this.scene.hundredMeshes.push(tempSlab);
 
     soundManager.playDrop();
     await crane.raiseHook(450);
 
-    this.scene.updatePlatformCounters(this.logic.getState());
+    const state = this.logic.getState();
+    this.scene.updatePlatformCounters(state);
+    this.columnMethod.updateLiveDigits(state);
   }
 
   /**
@@ -544,19 +570,19 @@ class CarryCraneApp {
 
     this.mascot.say(t('borrowTensToUnits'), 'thinking');
 
-    // 1. Crane slides to TENS
-    await crane.slideTo(this.scene.platformPositions.tens, 600);
-
-    // 2. Pick top ten-bundle
+    // 1. Pick top ten-bundle and slide crane directly over its slot X
     const bundleToBorrow = this.scene.tenMeshes.pop();
     if (!bundleToBorrow) return;
 
+    const pickupWorldX = this.scene.platformPositions.tens + bundleToBorrow.position.x;
+    await crane.slideTo(pickupWorldX, 600);
+
     soundManager.playLift();
-    await crane.lowerHook(0.38 + 0.88, 500);
+    await crane.lowerHook(0.38 + bundleToBorrow.position.y + 0.88, 500);
     crane.attach(bundleToBorrow);
     await crane.raiseHook(500);
 
-    // 3. Carry to UNITS (x = 4.2)
+    // 2. Carry to UNITS (x = 4.2)
     const movePromise = crane.slideTo(this.scene.platformPositions.units, 900);
     setTimeout(() => {
       this.columnMethod.showBorrowMark(
@@ -568,9 +594,10 @@ class CarryCraneApp {
     }, 450);
     await movePromise;
 
-    // 4. Lower onto UNITS
+    // 3. Lower onto UNITS
     await crane.lowerHook(0.38 + 0.88, 500);
     crane.detach(unitContainer);
+    bundleToBorrow.position.set(0, 0.05, 0);
     soundManager.playDrop();
     await crane.raiseHook(450);
 
@@ -603,7 +630,9 @@ class CarryCraneApp {
       }
     });
 
-    this.scene.updatePlatformCounters(this.logic.getState());
+    const state = this.logic.getState();
+    this.scene.updatePlatformCounters(state);
+    this.columnMethod.updateLiveDigits(state);
   }
 
   /**
@@ -623,7 +652,7 @@ class CarryCraneApp {
     if (!slabToBorrow) return;
 
     soundManager.playLift();
-    await crane.lowerHook(0.38 + 0.35, 500);
+    await crane.lowerHook(0.38 + slabToBorrow.position.y + 0.35, 500);
     crane.attach(slabToBorrow);
     await crane.raiseHook(500);
 
@@ -670,7 +699,9 @@ class CarryCraneApp {
       }
     });
 
-    this.scene.updatePlatformCounters(this.logic.getState());
+    const state = this.logic.getState();
+    this.scene.updatePlatformCounters(state);
+    this.columnMethod.updateLiveDigits(state);
   }
 }
 

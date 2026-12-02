@@ -15,23 +15,41 @@ export class StartPageView {
     this.selectedMode = 'learnAdd';
     this.selectedLevel = 2;
     this.isVisible = true;
+    this._hideTimer = null;
 
     this.render();
   }
 
+  setSelection(mode, level) {
+    if (mode) this.selectedMode = mode;
+    if (level) this.selectedLevel = level;
+    if (this.isVisible) {
+      this.render();
+    }
+  }
+
   show() {
+    if (this._hideTimer) {
+      clearTimeout(this._hideTimer);
+      this._hideTimer = null;
+    }
     this.isVisible = true;
     this.render();
   }
 
   hide() {
+    if (this._hideTimer) {
+      clearTimeout(this._hideTimer);
+      this._hideTimer = null;
+    }
     const el = document.getElementById('start-page-overlay');
     if (el) {
       el.classList.add('fade-out');
-      setTimeout(() => {
+      this._hideTimer = setTimeout(() => {
+        this._hideTimer = null;
         this.isVisible = false;
         this.container.innerHTML = '';
-      }, 350);
+      }, 300);
     } else {
       this.isVisible = false;
       this.container.innerHTML = '';
@@ -122,7 +140,7 @@ export class StartPageView {
 
             <!-- Level Selector Pills (visible when Practice mode is selected) -->
             <div id="start-levels-wrap" class="start-levels-wrap ${this.selectedMode === 'practice' ? '' : 'hidden'}">
-              <span class="levels-label">Level:</span>
+              <span class="levels-label">${t('levelLabel')}</span>
               <div class="level-pills">
                 ${[1, 2, 3, 4, 5].map((lvl) => `
                   <button class="level-pill ${this.selectedLevel === lvl ? 'active' : ''}" data-level="${lvl}" aria-label="Level ${lvl}">
